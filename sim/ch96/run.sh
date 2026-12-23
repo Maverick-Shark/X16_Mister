@@ -19,3 +19,7 @@ iverilog -g2012 -Ptb_ch96.RETRY="${RETRY:-0}" -DMISTER_CHAMELEON96 -s tb_ch96 -o
     rtl/ch96/{x16_psram,psram}.sv "$base"/{psram_cal3,psram_dps}.sv \
     "$work/aps6404l_model.sv"
 vvp "$work/test" "$@"
+
+iverilog -g2012 -i -DMISTER_CHAMELEON96 -s tb_vera_bus -o "$work/vera" \
+    sim/ch96/tb_vera_bus.sv x16.sv vera/fpga/source/{top,reset_sync}.v
+vvp "$work/vera"

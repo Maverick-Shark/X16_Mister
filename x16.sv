@@ -977,14 +977,21 @@ module emu
     assign cpu_rdy = cpu_rdy_base & ~spi_stall;   // spi_stall: hold CPU during a $9F3E xfer
 
     wire [4:0] vera_a_out = vera_access ? cpu_a[4:0] : cpu_a5_q1;
+    // The strobe at VERA starts at q1. Drive the matching registered
+    // byte throughout q1/q2 and hold it for q3. Feeding live cpu_do
+    // back to cpu_di via the shared bus forms a loop through the MJ ALU.
+`ifdef MISTER_CHAMELEON96
+    wire [7:0] vera_d_out = vera_write_q1 ? cpu_do_q1 :
+                            vera_write_q2 ? cpu_do_q2 : cpu_do_q3;
+    wire vera_d_drive = vera_write_bw | vera_write_q3;
+`else
     wire [7:0] vera_d_out = vera_write    ? cpu_do    :
                             vera_write_q1 ? cpu_do_q1 :
                             vera_write_q2 ? cpu_do_q2 :
                                             cpu_do_q3;
-
-    // Bidirectional data bus tee
+    wire vera_d_drive = vera_write | vera_write_bw | vera_write_q3;
+`endif
     wire [7:0] vera_extbus_d;
-    wire       vera_d_drive  = vera_write | vera_write_q1 | vera_write_q2 | vera_write_q3;
     assign vera_extbus_d = vera_d_drive ? vera_d_out : 8'hZZ;
 
     // ----- VERA outputs -----
