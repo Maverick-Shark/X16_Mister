@@ -23,7 +23,11 @@
 
 module emu
 (
+`ifdef MISTER_CHAMELEON96
+    `include "template/sys/emu_ports.vh"
+`else
     `include "sys/emu_ports.vh"
+`endif
 );
 
     // ========================================================================
@@ -48,7 +52,22 @@ module emu
     //   sys_rst_n and mem_rst_n_raw both gate on (~RESET & pll_locked) -- so
     //   the PLL reset was redundant AND uniquely harmful.  Let it free-run:
     //   the OSD/reset path stays alive from FPGA config onward.
+`ifdef MISTER_CHAMELEON96
+    wire clk_cap, phase_done, phase_en, updn, calibrated, ld_pending;
+    wire [4:0] cntsel;
+    assign PSRAM_SCLK = sdram_clk;
+    assign PSRAM2_SCLK = sdram_clk;
+    assign SDRAM_A = 'z;
+    assign SDRAM_DQ = 'z;
+    assign SDRAM_BA = 'z;
+    assign {SDRAM_nCS, SDRAM_nWE, SDRAM_nRAS, SDRAM_nCAS, SDRAM_CKE,
+            SDRAM_CLK, SDRAM_DQML, SDRAM_DQMH} = 8'hzz;
+`endif
     pll pll (
+`ifdef MISTER_CHAMELEON96
+        .outclk_4(clk_cap), .phase_done(phase_done),
+        .phase_en(phase_en), .updn(updn), .cntsel(cntsel),
+`endif
         .refclk            (CLK_50M),
         .rst               (1'b0),
         .outclk_0          (pix_clk),     // 25.0 MHz  (VERA VGA)
@@ -96,7 +115,17 @@ module emu
     // crt_restoring.  mem_reset_n excludes it, so SDRAM (HiRAM + cart) survives.
     wire sd_remount_hold;
 
-    wire sys_rst_n = ~RESET & pll_locked & ~rom_loading & ~cart_loading
+`ifdef MISTER_CHAMELEON96
+    // Keep HPS and display clocks free-running during PSRAM training.
+    wire mem_available = pll_locked & calibrated;
+    wire loader_idle = ~ld_pending;
+    wire wait_for_calibration = ~calibrated;
+`else
+    wire mem_available = pll_locked;
+    wire loader_idle = 1'b1;
+    wire wait_for_calibration = 1'b0;
+`endif
+    wire sys_rst_n = ~RESET & mem_available & loader_idle & ~rom_loading & ~cart_loading
                    & ~smc_reset_hold & ~crt_restoring & ~cpusel_reset_hold
                    & ~sd_remount_hold;
 
@@ -104,7 +133,7 @@ module emu
     // stay ALIVE (refresh + loader port) while the cart streams into SDRAM
     // and while a ROM download holds the CPU.  The CPU is in reset then, so
     // its bus is quiet (r65c02 parks at $0000, rwn=1 -> no cs into SDRAM).
-    wire mem_rst_n_raw = ~RESET & pll_locked;
+    wire mem_rst_n_raw = ~RESET & mem_available;
     reg [1:0] mem_rst_sync = 2'b00;
     always @(posedge cpu_clk or negedge mem_rst_n_raw)
         if (!mem_rst_n_raw) mem_rst_sync <= 2'b00;
@@ -213,7 +242,7 @@ module emu
         .ioctl_addr        (ioctl_addr),
         .ioctl_dout        (ioctl_dout),
         .ioctl_index       (ioctl_index),
-        .ioctl_wait        (cart_ld_busy),
+        .ioctl_wait        (cart_ld_busy | wait_for_calibration),
 
         .img_mounted       (img_mounted),
         .img_readonly      (img_readonly),
@@ -843,6 +872,15 @@ module emu
         .ld_busy    (cart_ld_busy),
         .rd_data    (sdram_rd),
         .ready      (sdram_rdy),
+`ifdef MISTER_CHAMELEON96
+        .scanclk(CLK_50M), .clk_cap(clk_cap), .pll_locked(pll_locked),
+        .phase_done(phase_done), .phase_en(phase_en), .updn(updn), .cntsel(cntsel),
+        .calibrated(calibrated), .ld_pending(ld_pending),
+        .PSRAM_CE_N(PSRAM_CE_N), .PSRAM_SIO_OUT(PSRAM_SIO_OUT),
+        .PSRAM_SIO_OE(PSRAM_SIO_OE), .PSRAM_SIO_IN(PSRAM_SIO_IN),
+        .PSRAM2_CE_N(PSRAM2_CE_N), .PSRAM2_SIO_OUT(PSRAM2_SIO_OUT),
+        .PSRAM2_SIO_OE(PSRAM2_SIO_OE), .PSRAM2_SIO_IN(PSRAM2_SIO_IN)
+`else
         .SDRAM_A    (SDRAM_A),
         .SDRAM_DQ   (SDRAM_DQ),
         .SDRAM_BA   (SDRAM_BA),
@@ -854,6 +892,7 @@ module emu
         .SDRAM_CLK  (SDRAM_CLK),
         .SDRAM_DQML (SDRAM_DQML),
         .SDRAM_DQMH (SDRAM_DQMH)
+`endif
     );
 
     // BRAM HiRAM instance -- serves banks 0,1 (keymap is bank 1) in the hybrid.
@@ -1283,7 +1322,13 @@ module emu
     // loader port, dirty-sector save-back through the bk_* read port.
     // See rtl/cart_backer.sv.
     // ------------------------------------------------------------------
+`ifdef MISTER_CHAMELEON96
+    // A block transfer cannot be paused by ioctl_wait. Limit it to
+    // one sector and wait for room before requesting the next sector.
+    cart_backer #(.RESTORE_SECTORS(1)) u_cart (
+`else
     cart_backer u_cart (
+`endif
         .clk            (sdram_clk),
         .reset_n        (bk_reset_n),
         .img_mounted    (img_mounted[2]),

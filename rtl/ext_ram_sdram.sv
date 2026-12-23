@@ -114,6 +114,14 @@ module ext_ram_sdram #(
     input  logic [19:0] blit_len,     // bytes (0 = no-op)
     output logic        blit_done,
 
+`ifdef MISTER_CHAMELEON96
+    input wire scanclk, clk_cap, pll_locked, phase_done,
+    output wire phase_en, updn, calibrated, ld_pending,
+    output wire [4:0] cntsel,
+    output wire PSRAM_CE_N, PSRAM2_CE_N,
+    output wire [3:0] PSRAM_SIO_OUT, PSRAM_SIO_OE, PSRAM2_SIO_OUT, PSRAM2_SIO_OE,
+    input wire [3:0] PSRAM_SIO_IN, PSRAM2_SIO_IN
+`else
     // SDRAM chip pins (forwarded from sdram.v)
     output logic [12:0] SDRAM_A,
     inout  wire  [15:0] SDRAM_DQ,
@@ -126,6 +134,7 @@ module ext_ram_sdram #(
     output logic        SDRAM_CLK,
     output logic        SDRAM_DQML,
     output logic        SDRAM_DQMH
+`endif
 );
     localparam [9:0] REFRESH_INTERVAL = 10'd750;  // < 780 = 7.8 us @ 100 MHz
     localparam [3:0] CYCLE_LEN        = 4'd9;      // > sdram.v's 8-state cycle
@@ -148,6 +157,7 @@ module ext_ram_sdram #(
     logic [24:0] lat_addr;
     logic  [7:0] lat_wdata;
 
+`ifndef MISTER_CHAMELEON96
     // ---- fast-domain snapshot of the captured params ----
     logic       sd_ce, sd_we_l, sd_refresh;
     logic [24:0] acc_addr;
@@ -180,6 +190,7 @@ module ext_ram_sdram #(
     assign SDRAM_CKE  = 1'b1;
     assign SDRAM_DQML = sd_dqm[0];
     assign SDRAM_DQMH = sd_dqm[1];
+`endif
 
     // ======================================================================
     // CPU domain (clk, 8 MHz).
@@ -316,6 +327,10 @@ module ext_ram_sdram #(
     assign ready = (~cs | we | (served_valid & ~waiting)) & ~wf_hi;
 
     // ======================================================================
+`ifdef MISTER_CHAMELEON96
+    // Share X16's CPU-side write queue and toggle handshake with the DE10.
+    x16_psram mem (.clk(sdram_clk), .reset_n(reset_n_f), .*);
+`else
     // SDRAM domain (sdram_clk, 100 MHz) -- init / refresh / loader / access.
     //
     // Loader FIFO: ioctl bytes land here (same clock as hps_io).  Service
@@ -549,4 +564,5 @@ module ext_ram_sdram #(
         end
     end
 
+`endif
 endmodule

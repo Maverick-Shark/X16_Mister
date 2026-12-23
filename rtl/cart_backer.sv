@@ -39,6 +39,7 @@
 module cart_backer #(
     parameter integer SAVE_DELAY = 200_000_000,   // 2 s @ 100 MHz
     parameter [24:0]  CART_BASE  = 25'h480000,
+    parameter [5:0]   RESTORE_SECTORS = 6'd32,    // 1..32 per non-stallable transfer
     parameter [24:0]  CART_BYTES = 25'h380000     // banks 32-255 = 3.5 MB
 ) (
     input  logic        clk,             // hps_io clk_sys (sdram_clk, 100 MHz)
@@ -270,9 +271,9 @@ module cart_backer #(
                 end
 
                 // ============ restore: 16 KB chunks into the ld port ======
-                S_RST_REQ: begin
-                    chunk_blk  <= (rem_sec > 16'd32) ? 6'd31 : (rem_sec[5:0] - 6'd1);
-                    sd_blk_cnt <= (rem_sec > 16'd32) ? 6'd31 : (rem_sec[5:0] - 6'd1);
+                S_RST_REQ: if (!ld_busy) begin
+                    chunk_blk  <= ((rem_sec > RESTORE_SECTORS) ? RESTORE_SECTORS : rem_sec[5:0]) - 6'd1;
+                    sd_blk_cnt <= ((rem_sec > RESTORE_SECTORS) ? RESTORE_SECTORS : rem_sec[5:0]) - 6'd1;
                     sd_lba     <= {16'd0, rst_sec};
                     sd_rd      <= 1'b1;
                     state      <= S_RST_WAIT;

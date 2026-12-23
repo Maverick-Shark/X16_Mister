@@ -11,6 +11,12 @@ module pll (
         output wire  outclk_1, // outclk1.clk  12.5 MHz (unused)
         output wire  outclk_2, // outclk2.clk   8.0 MHz (CPU)
         output wire  outclk_3, // outclk3.clk 100.0 MHz (SDRAM/HPS)
+`ifdef MISTER_CHAMELEON96
+        output wire  outclk_4,
+        input  wire  phase_en, updn,
+        input  wire [4:0] cntsel,
+        output wire  phase_done,
+`endif
         output wire  locked    //  locked.export
     );
 
@@ -21,6 +27,11 @@ module pll (
         .outclk_1 (outclk_1),
         .outclk_2 (outclk_2),
         .outclk_3 (outclk_3),
+`ifdef MISTER_CHAMELEON96
+        .outclk_4 (outclk_4),
+        .phase_en (phase_en), .updn(updn),
+        .cntsel   (cntsel), .phase_done(phase_done),
+`endif
         .locked   (locked)
     );
 

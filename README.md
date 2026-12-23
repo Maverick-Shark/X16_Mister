@@ -1,6 +1,9 @@
 # Commander X16 for [MiSTer](https://github.com/MiSTer-devel/Main_MiSTer/wiki)
 
-Note: 128M SDRAM module is needed for the X16 core.
+**Chameleon96** — See [the Chameleon96 project and memory map](CH96.md).
+Build `X16_ch96.qpf` with the dual APS6404L add-on (8 MiB + 8 MiB)
+and supply your own `games/X16/boot1.rom`. The original DE10-Nano
+project and prebuilt files under `rom/` target MiSTer with SDRAM.
 
 ## version 1.4 :
 

@@ -24,6 +24,12 @@ module  pll_0002(
 	// interface 'outclk3'
 	output wire outclk_3,
 
+`ifdef MISTER_CHAMELEON96
+    output wire outclk_4,
+    input wire phase_en, updn,
+    input wire [4:0] cntsel,
+    output wire phase_done,
+`endif
 	// interface 'locked'
 	output wire locked
 );
@@ -32,7 +38,11 @@ module  pll_0002(
 		.fractional_vco_multiplier("false"),
 		.reference_clock_frequency("50.0 MHz"),
 		.operation_mode("direct"),
+`ifdef MISTER_CHAMELEON96
+		.number_of_clocks(5),
+`else
 		.number_of_clocks(4),
+`endif
 		.output_clock_frequency0("25.000000 MHz"),
 		.phase_shift0("0 ps"),
 		.duty_cycle0(50),
@@ -45,8 +55,13 @@ module  pll_0002(
 		.output_clock_frequency3("100.000000 MHz"),
 		.phase_shift3("0 ps"),
 		.duty_cycle3(50),
+`ifdef MISTER_CHAMELEON96
+		.output_clock_frequency4("100 MHz"),
+		.phase_shift4("1563 ps"),
+`else
 		.output_clock_frequency4("0 MHz"),
 		.phase_shift4("0 ps"),
+`endif
 		.duty_cycle4(50),
 		.output_clock_frequency5("0 MHz"),
 		.phase_shift5("0 ps"),
@@ -87,11 +102,37 @@ module  pll_0002(
 		.output_clock_frequency17("0 MHz"),
 		.phase_shift17("0 ps"),
 		.duty_cycle17(50),
+`ifdef MISTER_CHAMELEON96
+        // Explicit Cyclone V DPS mode is required to route the scan ports.
+        // 50 MHz * 16 = 800 MHz. C0..4 divide by 32, 64, 100, 8, 8.
+        // C4 starts 1 + 2/8 VCO periods late (1.5625 ns).
+        .pll_type("Cyclone V"), .pll_subtype("DPS"),
+        .m_cnt_hi_div(8), .m_cnt_lo_div(8),
+        .n_cnt_hi_div(256), .n_cnt_lo_div(256), .n_cnt_bypass_en("true"),
+        .c_cnt_hi_div0(16), .c_cnt_lo_div0(16),
+        .c_cnt_hi_div1(32), .c_cnt_lo_div1(32),
+        .c_cnt_hi_div2(50), .c_cnt_lo_div2(50),
+        .c_cnt_hi_div3(4), .c_cnt_lo_div3(4),
+        .c_cnt_hi_div4(4), .c_cnt_lo_div4(4),
+        .c_cnt_prst4(2), .c_cnt_ph_mux_prst4(2),
+        .pll_vco_div(1), .pll_cp_current(30), .pll_bwctrl(2000),
+        .pll_output_clk_frequency("800.000000 MHz"),
+        .pll_fractional_division("0"),
+        .mimic_fbclk_type("gclk"), .pll_fbclk_mux_2("m_cnt"),
+        .pll_slf_rst("true")
+`else
 		.pll_type("General"),
 		.pll_subtype("General")
+`endif
 	) altera_pll_i (
 		.rst	(rst),
+`ifdef MISTER_CHAMELEON96
+        .outclk ({outclk_4, outclk_3, outclk_2, outclk_1, outclk_0}),
+        .scanclk(refclk), .cntsel(cntsel), .phase_en(phase_en),
+        .updn(updn), .phase_done(phase_done),
+`else
 		.outclk	({outclk_3, outclk_2, outclk_1, outclk_0}),
+`endif
 		.locked	(locked),
 		.fboutclk	( ),
 		.fbclk	(1'b0),

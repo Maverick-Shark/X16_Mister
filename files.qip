@@ -11,7 +11,9 @@ set_global_assignment -name SEARCH_PATH vera/fpga/source
 set_global_assignment -name SYSTEMVERILOG_FILE x16.sv
 
 # ---- Core timing constraints (mutually-async core PLL clocks) -----------
-set_global_assignment -name SDC_FILE x16.sdc
+if {![info exists x16_ch96]} {
+    set_global_assignment -name SDC_FILE x16.sdc
+}
 
 # ---- X16 glue modules ---------------------------------------------------
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/rom_banks.sv

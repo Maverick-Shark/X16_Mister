@@ -1,0 +1,39 @@
+# The template supplies sys_top, the HPS and HDMI interfaces, and rtl/pll.qip.
+set x16_ch96 1
+source files.qip
+
+# Additional X16 sources that are only listed in the DE10 project.
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/spi_sd_master100.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/wai_shim.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/nvram_backer.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/bitmap_regs.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/bitmap_engine.sv
+set_global_assignment -name VHDL_FILE rtl/cpu/mj65c02/datapath/alu.vhd -library mj65c02
+set_global_assignment -name VHDL_FILE rtl/cpu/mj65c02/datapath/ar.vhd -library mj65c02
+set_global_assignment -name VHDL_FILE rtl/cpu/mj65c02/datapath/hi.vhd -library mj65c02
+set_global_assignment -name VHDL_FILE rtl/cpu/mj65c02/datapath/lo.vhd -library mj65c02
+set_global_assignment -name VHDL_FILE rtl/cpu/mj65c02/datapath/mr.vhd -library mj65c02
+set_global_assignment -name VHDL_FILE rtl/cpu/mj65c02/datapath/pc.vhd -library mj65c02
+set_global_assignment -name VHDL_FILE rtl/cpu/mj65c02/datapath/sp.vhd -library mj65c02
+set_global_assignment -name VHDL_FILE rtl/cpu/mj65c02/datapath/sr.vhd -library mj65c02
+set_global_assignment -name VHDL_FILE rtl/cpu/mj65c02/datapath/xr.vhd -library mj65c02
+set_global_assignment -name VHDL_FILE rtl/cpu/mj65c02/datapath/yr.vhd -library mj65c02
+set_global_assignment -name VHDL_FILE rtl/cpu/mj65c02/datapath/zp.vhd -library mj65c02
+set_global_assignment -name VHDL_FILE rtl/cpu/mj65c02/datapath/datapath.vhd -library mj65c02
+set_global_assignment -name VHDL_FILE rtl/cpu/mj65c02/control/microcode_6502.vhd -library mj65c02
+set_global_assignment -name VHDL_FILE rtl/cpu/mj65c02/control/microcode_65c02.vhd -library mj65c02
+set_global_assignment -name VHDL_FILE rtl/cpu/mj65c02/control/control.vhd -library mj65c02
+set_global_assignment -name VHDL_FILE rtl/cpu/mj65c02/cpu_65c02.vhd -library mj65c02
+set_global_assignment -name VHDL_FILE rtl/cpu/mj65c02/mj65c02_wrap.vhd
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/cart_backer.sv
+
+# Use the template's calibration and phase stepper with an X16 burst-capable PHY.
+set_global_assignment -name SYSTEMVERILOG_FILE template/sys/psram/psram_cal3.sv
+set_global_assignment -name SYSTEMVERILOG_FILE template/sys/psram/psram_dps.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/ch96/psram.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/ch96/x16_psram.sv
+set_global_assignment -name SDC_FILE X16_ch96.sdc
+
+source template/sys/psram/psram_place.tcl
+set x16_path "sys_top:sys_top|emu:emu|ext_ram_sdram:u_hiram|x16_psram:mem"
+psram_place "${x16_path}|psram:psram1" "${x16_path}|psram:psram2" -neg_launch
